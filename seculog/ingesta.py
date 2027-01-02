@@ -12,6 +12,11 @@ _SSH = re.compile(
     r"for (?P<usuario>\S+) from (?P<ip>\S+) port \d+ ssh2"
 )
 
+_WEB = re.compile(
+    r'(?P<ip>\S+) - (?P<usuario>\S+) \[(?P<hora>[^\]]+)\] '
+    r'"(?P<metodo>[A-Z]+) (?P<ruta>\S+) HTTP/[\d.]+" (?P<codigo>\d{3}) (?:\d+|-)'
+)
+
 
 def _hora_iso(texto):
     hora = datetime.fromisoformat(texto)
@@ -56,4 +61,19 @@ def leer_linea_api(linea):
         "metodo": metodo,
         "ruta": ruta,
         "codigo": codigo,
+    }
+
+
+def leer_linea_web(linea):
+    """Lee una línea del panel web en formato «common» de Apache."""
+    campos = _WEB.fullmatch(linea)
+    if campos is None:
+        raise ValueError("no sigue el formato común de Apache")
+    return {
+        "hora": datetime.strptime(campos["hora"], "%d/%b/%Y:%H:%M:%S %z"),
+        "ip": campos["ip"],
+        "usuario": None if campos["usuario"] == "-" else campos["usuario"],
+        "metodo": campos["metodo"],
+        "ruta": campos["ruta"],
+        "codigo": int(campos["codigo"]),
     }

@@ -44,5 +44,23 @@ class LectorAPI(unittest.TestCase):
                 ingesta.leer_linea_api(linea)
 
 
+class LectorWeb(unittest.TestCase):
+    LINEA = ('192.0.2.40 - - [28/Dec/2026:13:05:00 +0100] '
+             '"GET /panel/no-existe HTTP/1.1" 404 512')
+
+    def test_linea_valida(self):
+        registro = ingesta.leer_linea_web(self.LINEA)
+        self.assertEqual(registro["ip"], "192.0.2.40")
+        self.assertEqual(registro["codigo"], 404)
+        self.assertIsNone(registro["usuario"])
+        self.assertEqual(registro["hora"].isoformat(), "2026-12-28T13:05:00+01:00")
+
+    def test_linea_invalida(self):
+        for linea in ("", "GET /panel sin formato", "- - - [] 200",
+                      self.LINEA.replace("28/Dec", "40/Dec")):
+            with self.subTest(linea=linea), self.assertRaises(ValueError):
+                ingesta.leer_linea_web(linea)
+
+
 if __name__ == "__main__":
     unittest.main()
