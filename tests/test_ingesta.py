@@ -1,3 +1,4 @@
+import json
 import unittest
 
 from seculog import ingesta
@@ -20,6 +21,27 @@ class LectorSSH(unittest.TestCase):
                       self.LINEA.replace("+01:00", "")):
             with self.subTest(linea=linea), self.assertRaises(ValueError):
                 ingesta.leer_linea_ssh(linea)
+
+
+class LectorAPI(unittest.TestCase):
+    DATOS = {"time": "2026-12-28T16:45:00+01:00", "ip": "203.0.113.77", "user": None,
+             "method": "GET", "path": "/v1/admin/0", "status": 403}
+
+    def test_linea_valida(self):
+        registro = ingesta.leer_linea_api(json.dumps(self.DATOS))
+        self.assertEqual(registro["codigo"], 403)
+        self.assertEqual(registro["ruta"], "/v1/admin/0")
+        self.assertIsNone(registro["usuario"])
+
+    def test_linea_invalida(self):
+        sin_ip = {clave: valor for clave, valor in self.DATOS.items() if clave != "ip"}
+        casos = ["", '{"time": "2026-12-28T12:00', "null", "[]", json.dumps(sin_ip),
+                 json.dumps({**self.DATOS, "status": "403"}),
+                 json.dumps({**self.DATOS, "time": 5}),
+                 json.dumps({**self.DATOS, "user": 7})]
+        for linea in casos:
+            with self.subTest(linea=linea), self.assertRaises(ValueError):
+                ingesta.leer_linea_api(linea)
 
 
 if __name__ == "__main__":
