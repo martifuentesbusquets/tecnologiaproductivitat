@@ -1,7 +1,11 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from seculog import ingesta
+
+DATA = Path(__file__).resolve().parent.parent / "data"
 
 
 class LectorSSH(unittest.TestCase):
@@ -60,6 +64,33 @@ class LectorWeb(unittest.TestCase):
                       self.LINEA.replace("28/Dec", "40/Dec")):
             with self.subTest(linea=linea), self.assertRaises(ValueError):
                 ingesta.leer_linea_web(linea)
+
+
+class LeerArchivo(unittest.TestCase):
+    def test_dataset(self):
+        esperado = {"ssh": ("ssh.log", 44), "api": ("api.jsonl", 68), "web": ("web.log", 38)}
+        for origen, (archivo, eventos) in esperado.items():
+            with self.subTest(origen=origen):
+                lectura = ingesta.leer_archivo(DATA / archivo, origen)
+                self.assertEqual(len(lectura.registros), eventos)
+                self.assertEqual(lectura.corruptas, 2)
+                self.assertFalse(lectura.truncado)
+
+    def test_bytes_invalidos_y_lineas_vacias(self):
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "ssh.log"
+            ruta.write_bytes(b"\xff\xfe\x00\n\n" + LectorSSH.LINEA.encode() + b"\n")
+            lectura = ingesta.leer_archivo(ruta, "ssh")
+        self.assertEqual((len(lectura.registros), lectura.corruptas), (1, 1))
+
+    def test_limite_de_lineas(self):
+        lectura = ingesta.leer_archivo(DATA / "ssh.log", "ssh", max_lineas=10)
+        self.assertEqual(len(lectura.registros), 10)
+        self.assertTrue(lectura.truncado)
+
+    def test_origen_desconocido(self):
+        with self.assertRaises(ValueError):
+            ingesta.leer_archivo(DATA / "ssh.log", "ftp")
 
 
 if __name__ == "__main__":

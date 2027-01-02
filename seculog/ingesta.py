@@ -1,11 +1,15 @@
 """Ingesta de logs (SCRUM-12).
 
 Cada lector recibe una línea y devuelve un registro con los campos propios de
-su origen. Si la línea no es válida, lanza ValueError.
+su origen. Si la línea no es válida, lanza ValueError. leer_archivo() aplica el
+lector a un archivo entero, omite las líneas corruptas y las cuenta.
 """
 import json
 import re
+from dataclasses import dataclass
 from datetime import datetime
+
+MAX_LINEAS = 1_000_000  # Evita que un archivo enorme agote la memoria.
 
 _SSH = re.compile(
     r"(?P<hora>\S+) \S+ sshd\[\d+\]: (?P<resultado>Accepted|Failed) password "
@@ -77,3 +81,42 @@ def leer_linea_web(linea):
         "ruta": campos["ruta"],
         "codigo": int(campos["codigo"]),
     }
+
+
+LECTORES = {"ssh": leer_linea_ssh, "api": leer_linea_api, "web": leer_linea_web}
+
+
+@dataclass
+class Lectura:
+    """Resultado de leer un archivo."""
+
+    registros: list
+    corruptas: int = 0
+    truncado: bool = False
+
+
+def leer_archivo(ruta, origen, max_lineas=MAX_LINEAS):
+    """Lee un archivo de logs del origen indicado: ssh, api o web.
+
+    El archivo se abre solo en lectura. Las líneas vacías no cuentan y las
+    corruptas se omiten. Si hay más de max_lineas, el resto no se lee y
+    truncado queda en True.
+    """
+    try:
+        lector = LECTORES[origen]
+    except KeyError:
+        raise ValueError(f"origen desconocido: {origen}") from None
+    lectura = Lectura(registros=[])
+    with open(ruta, encoding="utf-8", errors="replace") as archivo:
+        for numero, linea in enumerate(archivo, start=1):
+            if numero > max_lineas:
+                lectura.truncado = True
+                break
+            linea = linea.strip()
+            if not linea:
+                continue
+            try:
+                lectura.registros.append(lector(linea))
+            except (ValueError, RecursionError):
+                lectura.corruptas += 1
+    return lectura
