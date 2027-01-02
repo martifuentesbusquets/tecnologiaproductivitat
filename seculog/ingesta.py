@@ -13,7 +13,7 @@ MAX_LINEAS = 1_000_000  # Evita que un archivo enorme agote la memoria.
 
 _SSH = re.compile(
     r"(?P<hora>\S+) \S+ sshd\[\d+\]: (?P<resultado>Accepted|Failed) password "
-    r"for (?P<usuario>\S+) from (?P<ip>\S+) port \d+ ssh2"
+    r"for (?:invalid user )?(?P<usuario>\S+) from (?P<ip>\S+) port \d+ ssh2"
 )
 
 _WEB = re.compile(

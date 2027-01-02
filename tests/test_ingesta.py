@@ -19,6 +19,10 @@ class LectorSSH(unittest.TestCase):
         self.assertEqual(registro["resultado"], "Failed")
         self.assertEqual(registro["hora"].isoformat(), "2026-12-28T11:30:00+01:00")
 
+    def test_usuario_inexistente(self):
+        linea = self.LINEA.replace("for admin", "for invalid user admin")
+        self.assertEqual(ingesta.leer_linea_ssh(linea)["usuario"], "admin")
+
     def test_linea_invalida(self):
         for linea in ("", "#### linea cortada", "2026-12-28T10:",
                       self.LINEA.replace("2026-12-28", "2026-13-40"),
